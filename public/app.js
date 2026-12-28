@@ -15,9 +15,18 @@ function signOut() { localStorage.clear(); location.hash = ''; location.reload()
 $('#out').onclick = signOut;
 
 function login() {
-  app.innerHTML = `<h1>Sign in to your meetings</h1><form id="auth"><input name="name" placeholder="Name (new accounts)">
-  <input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required>
-  <button value="login">Sign in</button><button value="register">Create account</button></form>`;
+  app.innerHTML = `<section class="auth-layout">
+    <div class="auth-intro"><p class="eyebrow">MeetFlow</p><h1>Meet, share, and get things done together.</h1>
+      <p>Simple video meetings with notes and follow-ups, all in one place.</p>
+      <div class="auth-illustration" aria-hidden="true">⌁</div>
+    </div>
+    <div class="auth-card"><h2>Welcome</h2><p class="subtle">Sign in or create an account to continue.</p>
+      <form id="auth"><input name="name" placeholder="Name (for new accounts)">
+        <input name="email" type="email" placeholder="Email address" autocomplete="email" required>
+        <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+        <button value="login">Sign in</button><button value="register">Create account</button></form>
+    </div>
+  </section>`;
   onSubmit('#auth', async (d, b) => {
     const r = await api('/' + b.value, d);
     localStorage.token = r.token; localStorage.me = JSON.stringify(r.user); location.reload();
@@ -41,13 +50,35 @@ function bindTasks() {
 async function dashboard(q = '') {
   const d = await api('/dashboard?q=' + encodeURIComponent(q));
   const open = d.tasks.filter(t => t.status !== 'done').length;
-  app.innerHTML = `<h1>${open} pending task${open === 1 ? '' : 's'}</h1>${d.tasks.map(taskRow).join('') || '<p>Approved tasks appear here.</p>'}
-  <h2>New meeting</h2><form id="new"><input name="title" placeholder="Title" required><input name="starts_at" type="datetime-local" required>
-  <select name="mode"><option value="online">Online</option><option value="offline">In person</option></select>
-  <input name="invitees" placeholder="Invite emails, comma separated"><button>Schedule meeting</button></form>
-  <h2>Meetings</h2><form id="search"><input name="q" value="${h(q)}" placeholder="Search titles, transcripts, decisions, tasks"><button>Search</button></form>
-  ${d.meetings.map(m => `<div class="row"><span><a href="#m/${m.id}">${h(m.title)}</a></span>${h(new Date(m.starts_at).toLocaleString())}</div>`).join('') || '<p>No meetings found.</p>'}
-  <h2>Notifications</h2>${d.notices.map(n => `<div class="row">${n.seen ? h(n.text) : `<b>${h(n.text)}</b>`}</div>`).join('') || '<p>Nothing yet.</p>'}`;
+  app.innerHTML = `<section class="dashboard-hero">
+      <div><p class="eyebrow">Your workspace</p><h1>Good to see you, ${h(me?.name || 'there')}</h1>
+        <p>Start a meeting or pick up where you left off.</p></div>
+      <div class="task-count">${open} pending task${open === 1 ? '' : 's'}</div>
+    </section>
+    <div class="dashboard-grid">
+      <div class="dashboard-column">
+        <section class="panel create-panel"><div class="panel-heading"><h2>Start a meeting</h2></div>
+          <p class="subtle">Schedule time and invite people to join.</p>
+          <form id="new"><input name="title" placeholder="Meeting name" required><input name="starts_at" type="datetime-local" required>
+            <select name="mode"><option value="online">Online</option><option value="offline">In person</option></select>
+            <input name="invitees" placeholder="Invite emails, comma separated"><button>Schedule meeting</button></form>
+        </section>
+        <section class="panel"><div class="panel-heading"><h2>Your meetings</h2></div>
+          <form id="search" class="search-form"><input name="q" value="${h(q)}" placeholder="Search meetings and notes"><button>Search</button></form>
+          <div class="meeting-list">${d.meetings.map(m => `<div class="meeting-item">
+            <a class="meeting-title" href="#m/${m.id}">${h(m.title)}</a><span class="meeting-date">${h(new Date(m.starts_at).toLocaleString())}</span>
+          </div>`).join('') || '<p class="subtle">No meetings found. Schedule one to get started.</p>'}</div>
+        </section>
+      </div>
+      <div class="dashboard-column">
+        <section class="panel"><div class="panel-heading"><h2>Follow-ups</h2></div>
+          <div class="task-list">${d.tasks.map(taskRow).join('') || '<p class="subtle">Approved tasks will show up here.</p>'}</div>
+        </section>
+        <section class="panel"><div class="panel-heading"><h2>Notifications</h2></div>
+          <div class="notice-list">${d.notices.map(n => `<div class="notice-item"><span class="notice-dot" aria-hidden="true"></span><span>${n.seen ? h(n.text) : `<b>${h(n.text)}</b>`}</span></div>`).join('') || '<p class="subtle">Nothing new right now.</p>'}</div>
+        </section>
+      </div>
+    </div>`;
   onSubmit('#new', async v => { const r = await api('/meetings', { ...v, starts_at: new Date(v.starts_at).toISOString() }); location.hash = 'm/' + r.id; });
   onSubmit('#search', v => dashboard(v.q));
   bindTasks();
@@ -56,16 +87,22 @@ async function dashboard(q = '') {
 async function detail(id) {
   const m = await api('/meetings/' + id), n = m.notes;
   const list = (title, a) => `<h3>${title}</h3><ul>${(a || []).map(x => `<li>${h(x)}</li>`).join('') || '<li>None recorded</li>'}</ul>`;
-  app.innerHTML = `<h1>${h(m.title)}</h1><p>${h(new Date(m.starts_at).toLocaleString())}. Participants: ${h(m.people.join(', '))}</p>
-  ${m.mode === 'online' ? `<button id="join">Join call</button>` : m.organizer ? `<p><label>Upload a recording made with everyone's consent <input id="file" type="file" accept="audio/*"></label></p>` : ''}
-  ${m.organizer ? `<form id="paste"><textarea name="text" placeholder="Or paste a transcript" required></textarea><button>Add transcript</button></form><button id="ai">Generate notes and tasks</button>` : ''}
-  ${n ? `<h2>Summary</h2><p>${h(n.summary)}</p>${list('Key points', n.keyPoints)}${list('Decisions', n.decisions)}${list('Unresolved', n.unresolved)}` : ''}
-  <h2>Tasks</h2>${m.tasks.map(t => t.status !== 'proposed' ? taskRow(t) : `<form data-approve="${t.id}"><input name="title" value="${h(t.title)}" required>
-    <select name="assignee" required><option value="">Choose person</option>${m.people.map(p => `<option ${p === t.assignee ? 'selected' : ''}>${h(p)}</option>`).join('')}</select>
-    <input name="due" type="date" value="${h(t.due)}" required><button>Approve task</button></form>`).join('') || '<p>No tasks yet.</p>'}
-  <h2>Transcript</h2>${m.segments.map(s => `<div class="row"><span><b>${h(s.speaker)}</b> ${h(s.text)}</span>${s.file ? `<audio controls preload="none" src="/api/meetings/${m.id}/audio/${s.file}?token=${token}"></audio>` : ''}</div>`).join('') || '<p>No transcript yet.</p>'}
-  <h2>Chat</h2>${m.chat.map(c => `<p><b>${h(c.name)}</b> ${h(c.text)}</p>`).join('')}`;
-  $('#join')?.addEventListener('click', () => startCall(id));
+  app.innerHTML = `<div class="detail-page">
+    <section class="detail-heading"><p class="eyebrow">Meeting details</p><h1>${h(m.title)}</h1>
+      <p>${h(new Date(m.starts_at).toLocaleString())}<br>Participants: ${h(m.people.join(', '))}</p>
+      ${m.mode === 'online' ? `<button id="join">Join meeting</button>` : m.organizer ? `<p><label>Upload a recording made with everyone's consent <input id="file" type="file" accept="audio/*"></label></p>` : ''}
+    </section>
+    ${m.organizer ? `<section class="detail-section"><h2>Meeting notes</h2>
+      <form id="paste"><textarea name="text" placeholder="Paste a transcript to add meeting notes" required></textarea><button>Add transcript</button></form>
+      <button id="ai">Generate notes and tasks</button></section>` : ''}
+    ${n ? `<section class="detail-section"><h2>Summary</h2><p>${h(n.summary)}</p>${list('Key points', n.keyPoints)}${list('Decisions', n.decisions)}${list('Unresolved', n.unresolved)}</section>` : ''}
+    <section class="detail-section"><h2>Tasks</h2>${m.tasks.map(t => t.status !== 'proposed' ? taskRow(t) : `<form data-approve="${t.id}"><input name="title" value="${h(t.title)}" required>
+      <select name="assignee" required><option value="">Choose person</option>${m.people.map(p => `<option ${p === t.assignee ? 'selected' : ''}>${h(p)}</option>`).join('')}</select>
+      <input name="due" type="date" value="${h(t.due)}" required><button>Approve task</button></form>`).join('') || '<p class="subtle">No tasks yet.</p>'}</section>
+    <section class="detail-section"><h2>Transcript</h2>${m.segments.map(s => `<div class="row"><span><b>${h(s.speaker)}</b> ${h(s.text)}</span>${s.file ? `<audio controls preload="none" src="/api/meetings/${m.id}/audio/${s.file}?token=${token}"></audio>` : ''}</div>`).join('') || '<p class="subtle">No transcript yet.</p>'}</section>
+    <section class="detail-section"><h2>Chat</h2>${m.chat.map(c => `<p><b>${h(c.name)}</b> ${h(c.text)}</p>`).join('') || '<p class="subtle">No messages yet.</p>'}</section>
+  </div>`;
+  $('#join')?.addEventListener('click', () => startCall(id, m.title));
   $('#file')?.addEventListener('change', async e => { const f = e.target.files[0]; toast('Transcribing…'); await api(`/meetings/${id}/audio`, f, f.type); render(); });
   onSubmit('#paste', async v => { await api(`/meetings/${id}/transcript`, v); render(); });
   $('#ai')?.addEventListener('click', async e => { e.target.disabled = true; toast('Writing notes…'); try { await api(`/meetings/${id}/analyze`, {}); render(); } finally { e.target.disabled = false; } });

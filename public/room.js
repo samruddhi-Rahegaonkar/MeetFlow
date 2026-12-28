@@ -1,15 +1,38 @@
 let call;
-async function startCall(id) {
+async function startCall(id, title) {
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }); }
   catch { return toast('Allow camera and microphone access to join.'); }
   const c = call = { id, stream, peers: new Map(), screen: null, rec: null, recording: false };
-  app.innerHTML = `<div id="videos"></div><p id="state"></p><form><button type="button" id="mic">Mute</button><button type="button" id="cam">Stop video</button>
-  <button type="button" id="share">Share screen</button><button type="button" id="rec" hidden>Start recording</button>
-  <button type="button" id="leave">Leave</button><button type="button" id="end" hidden>End for all</button></form>
-  <div id="log"></div><form id="say"><input name="text" placeholder="Message" required><button>Send</button></form>`;
+  document.body.classList.add('in-call');
+  app.innerHTML = `<section class="call-shell">
+    <header class="call-header"><span>${h(title)}</span><span id="state" class="call-status">Meeting is ready</span></header>
+    <div class="call-content"><div id="videos"></div>
+      <aside class="call-chat"><div class="chat-heading">In-call messages</div><div id="log"></div>
+        <form id="say"><input name="text" placeholder="Send a message" aria-label="Message" required><button>Send</button></form>
+      </aside>
+    </div>
+    <footer class="call-footer"><div class="call-title">${h(title)}</div>
+      <div class="call-controls">
+        <button type="button" class="call-button" id="mic" aria-label="Mute microphone" title="Mute microphone"><span>🎙</span></button>
+        <button type="button" class="call-button" id="cam" aria-label="Stop video" title="Stop video"><span>▣</span></button>
+        <button type="button" class="call-button danger" id="leave" aria-label="Leave meeting" title="Leave meeting"><span>☎</span></button>
+      </div>
+      <div class="call-actions">
+        <button type="button" class="text-action" id="share">Present now</button>
+        <button type="button" class="text-action" id="rec" hidden>Start recording</button>
+        <button type="button" class="text-action" id="end" hidden>End for all</button>
+      </div>
+    </footer>
+  </section>`;
   addVideo('self', stream, true);
-  const toggle = (btn, kind, off, on) => $(btn).onclick = e => { const t = stream.getTracks().find(t => t.kind === kind); t.enabled = !t.enabled; e.target.textContent = t.enabled ? off : on; };
+  const toggle = (btn, kind, off, on) => $(btn).onclick = e => {
+    const t = stream.getTracks().find(t => t.kind === kind);
+    t.enabled = !t.enabled;
+    e.currentTarget.setAttribute('aria-label', t.enabled ? off : on);
+    e.currentTarget.title = t.enabled ? off : on;
+    e.currentTarget.classList.toggle('muted-control', !t.enabled);
+  };
   toggle('#mic', 'audio', 'Mute', 'Unmute'); toggle('#cam', 'video', 'Stop video', 'Start video');
   $('#share').onclick = async () => {
     c.screen = (await navigator.mediaDevices.getDisplayMedia({ video: true })).getVideoTracks()[0];
@@ -33,7 +56,14 @@ async function startCall(id) {
 }
 function addVideo(id, stream, muted) {
   let v = document.getElementById('v-' + id);
-  if (!v) { v = Object.assign(document.createElement('video'), { id: 'v-' + id, autoplay: true, playsInline: true, muted }); $('#videos').append(v); }
+  if (!v) {
+    const tile = document.createElement('div');
+    tile.className = 'video-tile';
+    v = Object.assign(document.createElement('video'), { id: 'v-' + id, autoplay: true, playsInline: true, muted });
+    const label = Object.assign(document.createElement('span'), { className: 'video-name', textContent: id === 'self' ? 'You' : 'Participant' });
+    tile.append(v, label);
+    $('#videos').append(tile);
+  }
   v.srcObject = stream;
 }
 function peer(pid) {
@@ -67,7 +97,7 @@ function stopCall() {
   const c = call; c.recording = false;
   if (c.rec?.state === 'recording') c.rec.stop();
   c.peers.forEach(p => p.close()); c.screen?.stop(); c.stream.getTracks().forEach(t => t.stop());
-  socket.emit('leave'); call = null;
+  socket.emit('leave'); call = null; document.body.classList.remove('in-call');
 }
 if (token) {
   $('#out').hidden = false;
