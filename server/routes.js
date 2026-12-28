@@ -86,10 +86,17 @@ export default function routes(notify) {
 
   api.post('/meetings/:id/analyze', wrap(async (req, res) => {
     const m = owned(req);
-    const transcript = all("SELECT speaker,text FROM segments WHERE meeting_id=? AND text!='' ORDER BY ts", m.id).map(s => `${s.speaker}: ${s.text}`).join('\n');
-    if (!transcript) fail(400, 'Add a recording or transcript first');
+    const speech = all("SELECT speaker,ts,text FROM segments WHERE meeting_id=? AND text!='' ORDER BY ts", m.id)
+      .filter(s => s.text.trim())
+      .map(s => ({ source: 'transcript', speaker: s.speaker, timestamp: s.ts, text: s.text }));
+    const chat = all('SELECT name,ts,text FROM chat WHERE meeting_id=? ORDER BY ts,id', m.id)
+      .filter(c => c.text.trim())
+      .map(c => ({ source: 'chat', speaker: c.name, timestamp: c.ts, text: c.text }));
+    const communications = [...speech, ...chat].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    if (!communications.length) fail(400, 'Add a recording, transcript, or in-meeting chat first');
     const people = emails(m.id).map(email => ({ email, name: get('SELECT name FROM users WHERE email=?', email)?.name }));
-    const { tasks = [], ...notes } = await analyze({ title: m.title, date: m.starts_at, people, transcript });
+    const { tasks = [], ...notes } = await analyze({ title: m.title, date: m.starts_at, people, communications });
+    notes.sources = [...new Set(communications.map(c => c.source))];
     run('UPDATE meetings SET notes=? WHERE id=?', JSON.stringify(notes), m.id);
     run("DELETE FROM tasks WHERE meeting_id=? AND status='proposed'", m.id);
     const known = all('SELECT title FROM tasks WHERE meeting_id=?', m.id).map(t => t.title);

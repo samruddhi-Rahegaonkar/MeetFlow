@@ -7,7 +7,7 @@
 Camera and microphone need localhost or HTTPS.
 
 ## Use
-Schedule a meeting, join, record, end it, open the meeting, generate notes, approve tasks.
+Schedule a meeting, join, and use in-meeting chat or record with participants' consent. The organizer can open the meeting afterward and generate an AI report from available speech transcripts and chat, then review and approve proposed tasks.
 
 ## Before production
 - TURN server (coturn) for restrictive networks; an SFU (LiveKit, mediasoup) beyond about 6 people
