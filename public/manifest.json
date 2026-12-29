@@ -1,1 +1,8 @@
-{"name":"MeetFlow","short_name":"MeetFlow","start_url":"/","display":"standalone","background_color":"#f5f7fb","theme_color":"#17233c"}
+{
+  "name": "MeetFlow",
+  "short_name": "MeetFlow",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7faf9",
+  "theme_color": "#f7faf9"
+}

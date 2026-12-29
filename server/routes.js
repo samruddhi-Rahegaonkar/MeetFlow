@@ -2,13 +2,14 @@ import express from 'express';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { all, get, run, now, member } from './db.js';
+import { all, get, run, now, member, createMeetingCode } from './db.js';
 import { hash, check, sign, requireUser } from './auth.js';
 import { transcribe, analyze } from './ai.js';
+import { normalizeMeetingCode, meetingCodeLength } from './meeting-code.js';
 
 export default function routes(notify) {
   const api = express.Router();
-  const wrap = fn => (req, res) => Promise.resolve(fn(req, res)).catch(e => {
+  const wrap = fn => (req, res) => Promise.resolve().then(() => fn(req, res)).catch(e => {
     console.error(e); res.status(e.status || 500).json({ error: e.message }); });
   const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
   const meeting = req => member(req.params.id, req.user.email) || fail(404, 'Meeting not found');
@@ -33,7 +34,7 @@ export default function routes(notify) {
   api.get('/dashboard', wrap((req, res) => {
     const e = req.user.email, q = `%${req.query.q || ''}%`;
     res.json({
-      meetings: all(`SELECT m.id,m.title,m.starts_at,m.mode FROM meetings m JOIN members x ON x.meeting_id=m.id AND x.email=?
+      meetings: all(`SELECT m.id,m.title,m.starts_at,m.mode,m.join_code code FROM meetings m JOIN members x ON x.meeting_id=m.id AND x.email=?
         WHERE m.title LIKE ? OR m.notes LIKE ? OR EXISTS(SELECT 1 FROM segments s WHERE s.meeting_id=m.id AND s.text LIKE ?)
         OR EXISTS(SELECT 1 FROM tasks t WHERE t.meeting_id=m.id AND t.status!='proposed' AND t.title LIKE ?) ORDER BY starts_at DESC`, e, q, q, q, q),
       tasks: all(`SELECT t.*,m.title meeting FROM tasks t JOIN meetings m ON m.id=t.meeting_id
@@ -42,20 +43,31 @@ export default function routes(notify) {
     run('UPDATE notices SET seen=1 WHERE email=?', e);
   }));
 
+  api.post('/meetings/join', wrap((req, res) => {
+    const code = normalizeMeetingCode(req.body.code);
+    if (code.length !== meetingCodeLength) fail(400, 'Enter a valid 10-character meeting code');
+    const target = get('SELECT id FROM meetings WHERE join_code=?', code);
+    if (!target) fail(404, 'Meeting code not found');
+    run('INSERT OR IGNORE INTO members(meeting_id,email) VALUES(?,?)', target.id, req.user.email);
+    res.json({ id: target.id });
+  }));
+
   api.post('/meetings', wrap((req, res) => {
     const { title, starts_at, mode, invitees = '' } = req.body;
     if (!title || !starts_at) fail(400, 'Title and time are required');
-    const id = Number(run('INSERT INTO meetings(title,starts_at,mode,organizer_id) VALUES(?,?,?,?)', title, starts_at, mode === 'offline' ? 'offline' : 'online', req.user.id).lastInsertRowid);
+    const code = createMeetingCode();
+    const id = Number(run('INSERT INTO meetings(title,starts_at,mode,organizer_id,join_code) VALUES(?,?,?,?,?)', title, starts_at, mode === 'offline' ? 'offline' : 'online', req.user.id, code).lastInsertRowid);
     for (const e of new Set([req.user.email, ...invitees.toLowerCase().split(/[,;\s]+/).filter(Boolean)])) {
       run('INSERT INTO members VALUES(?,?)', id, e);
       if (e !== req.user.email) notify(e, `${req.user.name} invited you to "${title}"`);
     }
-    res.json({ id });
+    res.json({ id, code });
   }));
 
   api.get('/meetings/:id', wrap((req, res) => {
     const m = meeting(req), organizer = m.organizer_id === req.user.id;
-    res.json({ ...m, organizer, notes: m.notes && JSON.parse(m.notes), people: emails(m.id),
+    const { join_code: code, ...details } = m;
+    res.json({ ...details, code, organizer, notes: m.notes && JSON.parse(m.notes), people: emails(m.id),
       segments: all('SELECT * FROM segments WHERE meeting_id=? ORDER BY ts', m.id),
       chat: all('SELECT * FROM chat WHERE meeting_id=?', m.id),
       tasks: all(`SELECT * FROM tasks WHERE meeting_id=?${organizer ? '' : " AND status!='proposed'"}`, m.id) });

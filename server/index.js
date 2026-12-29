@@ -1,5 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Server } from 'socket.io';
 import routes from './routes.js';
 import { verify } from './auth.js';
@@ -12,7 +14,13 @@ const notify = (email, text) => {
 };
 app.use(express.json({ limit: '2mb' }));
 app.use('/api', routes(notify));
-app.use(express.static('public'));
+const staticDir = existsSync('dist/index.html') ? 'dist' : null;
+if (staticDir) app.use(express.static(staticDir));
+app.get('*', (req, res, next) => {
+  if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+  if (!staticDir) return res.status(503).send('Frontend build is missing. Run npm run build before starting MeetFlow.');
+  res.sendFile(resolve(staticDir, 'index.html'), err => err && next(err));
+});
 
 io.use((s, next) => { try { s.user = verify(s.handshake.auth.token); next(); } catch { next(new Error('unauthorized')); } });
 io.on('connection', s => {

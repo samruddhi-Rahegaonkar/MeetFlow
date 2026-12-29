@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-12-28T18:35:00+05:30",
+  "generatedOnPlatform": "darwin",
+  "projectType": "webapp",
+  "setup": [
+    {
+      "command": "npm",
+      "args": ["ci"]
+    }
+  ],
+  "assertions": [
+    {
+      "name": "tests-pass",
+      "kind": "process",
+      "command": "npm",
+      "args": ["test"],
+      "verificationMethod": "test-results",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "typecheck-passes",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "typecheck"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 180
+    },
+    {
+      "name": "production-build-passes",
+      "kind": "process",
+      "command": "npm",
+      "args": ["run", "build"],
+      "verificationMethod": "exit-code",
+      "expected": "0",
+      "timeoutSeconds": 300
+    },
+    {
+      "name": "production-home-serves",
+      "kind": "http-probe",
+      "startCommand": "node",
+      "startArgs": ["server/index.js"],
+      "env": {
+        "PORT": "3011",
+        "JWT_SECRET": "runtime-validation-only-secret",
+        "MEETFLOW_DB_PATH": "/tmp/meetflow-runtime-validation-home.sqlite"
+      },
+      "url": "http://localhost:3011/",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "web-manifest-serves",
+      "kind": "http-probe",
+      "startCommand": "node",
+      "startArgs": ["server/index.js"],
+      "env": {
+        "PORT": "3013",
+        "JWT_SECRET": "runtime-validation-only-secret",
+        "MEETFLOW_DB_PATH": "/tmp/meetflow-runtime-validation-manifest.sqlite"
+      },
+      "url": "http://localhost:3013/manifest.json",
+      "verificationMethod": "http-status",
+      "expected": "200",
+      "timeoutSeconds": 60
+    },
+    {
+      "name": "dashboard-requires-authentication",
+      "kind": "http-probe",
+      "startCommand": "node",
+      "startArgs": ["server/index.js"],
+      "env": {
+        "PORT": "3012",
+        "JWT_SECRET": "runtime-validation-only-secret",
+        "MEETFLOW_DB_PATH": "/tmp/meetflow-runtime-validation-api.sqlite"
+      },
+      "url": "http://localhost:3012/api/dashboard",
+      "verificationMethod": "http-status",
+      "expected": "401",
+      "timeoutSeconds": 60
+    }
+  ]
+}

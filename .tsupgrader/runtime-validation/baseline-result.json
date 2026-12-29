@@ -1,0 +1,122 @@
+{
+  "planHash": "06aa2a70508f518f3db89e8808f8dfb20f00689ff92efa5443ab44bbc0e11964",
+  "phase": "baseline",
+  "recordedAtUtc": "2026-12-28T13:02:37.5163360Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 2164,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\n\u003E meetflow@1.0.0 test\n\u003E vitest run\n\n\n RUN  v3.2.7 /Users/samruddhi/Downloads/meetflow\n\n \u2713 server/ai.test.js (2 tests) 11ms\n\n Test Files  1 passed (1)\n      Tests  2 passed (2)\n   Start at  18:32:35\n   Duration  757ms (transform 27ms, setup 0ms, collect 25ms, tests 11ms, environment 1ms, prepare 225ms)\n\n",
+        "durationMs": 2748,
+        "testResults": {
+          "testFramework": "vitest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 2,
+          "testsPassed": 2,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "source-home-serves",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\u003Chtml lang=\u0022en\u0022\u003E\u003Chead\u003E\u003Cmeta charset=\u0022utf-8\u0022\u003E\n\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width,initial-scale=1\u0022\u003E\u003Ctitle\u003EMeetFlow\u003C/title\u003E\n\u003Cmeta name=\u0022theme-color\u0022 content=\u0022#ffffff\u0022\u003E\n\u003Clink rel=\u0022manifest\u0022 href=\u0022manifest.json\u0022\u003E\n\u003Clink rel=\u0022stylesheet\u0022 href=\u0022https://fonts.googleapis.com/css2?family=Bricolage\u002BGrotesque:wght@650\u0026family=Figtree:wght@400;600\u0026display=swap\u0022\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022style.css\u0022\u003E\u003C/head\u003E\u003Cbody\u003E\n\u003Cheader class=\u0022topbar\u0022\u003E\u003Ca class=\u0022brand\u0022 href=\u0022#\u0022\u003E\u003Cspan class=\u0022brand-mark\u0022 aria-hidden=\u0022true\u0022\u003EM\u003C/span\u003E\u003Cspan\u003EMeetFlow\u003C/span\u003E\u003C/a\u003E\u003Cbutton id=\u0022out\u0022 class=\u0022sign-out\u0022 hidden\u003ESign out\u003C/button\u003E\u003C/header\u003E\n\u003Cdiv id=\u0022toast\u0022 role=\u0022status\u0022\u003E\u003C/div\u003E\u003Cmain id=\u0022app\u0022\u003E\u003C/main\u003E\n\u003Cscript src=\u0022/socket.io/socket.io.js\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022app.js\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022room.js\u0022\u003E\u003C/script\u003E\n\u003C/body\u003E\u003C/html\u003E\n\n--- server output ---\n\n\u003E meetflow@1.0.0 start\n\u003E node --env-file=.env server/index.js\n\n(node:8037) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use \u0060node --trace-warnings ...\u0060 to show where the warning was created)\nMeetFlow is running\n",
+        "durationMs": 824
+      }
+    ],
+    "executions": [
+      {
+        "source": "setup[0]",
+        "resolvedExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/npm",
+        "args": [
+          "ci"
+        ],
+        "cwd": "/Users/samruddhi/Downloads/meetflow",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/node",
+        "nodeVersion": "v22.24.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 7913,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/npm",
+        "args": [
+          "test"
+        ],
+        "cwd": "/Users/samruddhi/Downloads/meetflow",
+        "env": {},
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/node",
+        "nodeVersion": "v22.24.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 7953,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 0,
+          "Failure": null
+        }
+      },
+      {
+        "source": "source-home-serves",
+        "resolvedExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/npm",
+        "args": [
+          "start"
+        ],
+        "cwd": "/Users/samruddhi/Downloads/meetflow",
+        "env": {
+          "PORT": "3011",
+          "MEETFLOW_DB_PATH": "/tmp/meetflow-runtime-validation.sqlite"
+        },
+        "prependPath": [],
+        "platform": "darwin",
+        "nodeExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/node",
+        "nodeVersion": "v22.24.0",
+        "packageManager": "npm",
+        "packageManagerExecutable": "/Users/samruddhi/.nvm/versions/node/v22.24.0/bin/npm",
+        "packageManagerVersion": "10.9.9",
+        "cleanup": {
+          "RootProcessId": 8013,
+          "Completed": true,
+          "ProcessesObserved": 1,
+          "ProcessesTerminated": 1,
+          "Failure": null
+        }
+      }
+    ]
+  }
+}
