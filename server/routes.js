@@ -1,4 +1,5 @@
 import express from 'express';
+import { sendMeetingInvite } from './email.js';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -29,6 +30,25 @@ export default function routes(notify) {
     res.json({ token: sign(u), user: { id: u.id, name: u.name, email: u.email } });
   }));
   api.use(requireUser);
+
+  api.post('/notices/read-all', wrap((req, res) => {
+    run(
+      'UPDATE notices SET seen=1 WHERE email=? AND seen=0',
+      req.user.email
+    );
+
+    res.json({ ok: true });
+  }));
+
+  // Add this new route
+  api.post('/notices/clear', wrap((req, res) => {
+    run(
+      'DELETE FROM notices WHERE email=?',
+      req.user.email
+    );
+
+    res.json({ ok: true });
+  }));
   // Email ownership is not verified here. Add verification before production use.
 
   api.get('/dashboard', wrap((req, res) => {
@@ -37,10 +57,16 @@ export default function routes(notify) {
       meetings: all(`SELECT m.id,m.title,m.starts_at,m.mode,m.join_code code FROM meetings m JOIN members x ON x.meeting_id=m.id AND x.email=?
         WHERE m.title LIKE ? OR m.notes LIKE ? OR EXISTS(SELECT 1 FROM segments s WHERE s.meeting_id=m.id AND s.text LIKE ?)
         OR EXISTS(SELECT 1 FROM tasks t WHERE t.meeting_id=m.id AND t.status!='proposed' AND t.title LIKE ?) ORDER BY starts_at DESC`, e, q, q, q, q),
-      tasks: all(`SELECT t.*,m.title meeting FROM tasks t JOIN meetings m ON m.id=t.meeting_id
-        WHERE t.status!='proposed' AND (t.assignee=? OR m.organizer_id=?) ORDER BY t.status='done', t.due`, e, req.user.id),
+      tasks: all(`
+        SELECT t.*, m.title meeting,
+              m.organizer_id AS organizerId
+        FROM tasks t
+        JOIN meetings m ON m.id=t.meeting_id
+        WHERE t.status!='proposed'
+          AND (t.assignee=? OR m.organizer_id=?)
+        ORDER BY t.status='done', t.due
+      `, e, req.user.id),
       notices: all('SELECT * FROM notices WHERE email=? ORDER BY id DESC LIMIT 20', e) });
-    run('UPDATE notices SET seen=1 WHERE email=?', e);
   }));
 
   api.post('/meetings/join', wrap((req, res) => {
@@ -52,6 +78,51 @@ export default function routes(notify) {
     res.json({ id: target.id });
   }));
 
+  api.post('/meetings/:id/participants', wrap((req, res) => {
+  const m = owned(req);
+
+  const emails = [...new Set(
+    String(req.body.emails || '')
+      .toLowerCase()
+      .split(/[,;\s]+/)
+      .map(email => email.trim())
+      .filter(Boolean)
+  )];
+
+  if (!emails.length || emails.some(
+    email => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  )) {
+    fail(400, 'Enter valid email addresses');
+  }
+
+  let added = 0;
+
+  for (const email of emails) {
+    const result = run(
+      'INSERT OR IGNORE INTO members(meeting_id,email) VALUES(?,?)',
+      m.id,
+      email
+    );
+
+    if (!result.changes) continue;
+
+    added++;
+
+    notify(email, `${req.user.name} invited you to "${m.title}"`);
+
+    void sendMeetingInvite({
+      to: email,
+      title: m.title,
+      startsAt: m.starts_at,
+      code: m.join_code
+    }).catch(error => {
+      console.error('Invitation email failed:', error.message);
+    });
+  }
+
+  res.json({ added });
+}));
+
   api.post('/meetings', wrap((req, res) => {
     const { title, starts_at, mode, invitees = '' } = req.body;
     if (!title || !starts_at) fail(400, 'Title and time are required');
@@ -59,7 +130,17 @@ export default function routes(notify) {
     const id = Number(run('INSERT INTO meetings(title,starts_at,mode,organizer_id,join_code) VALUES(?,?,?,?,?)', title, starts_at, mode === 'offline' ? 'offline' : 'online', req.user.id, code).lastInsertRowid);
     for (const e of new Set([req.user.email, ...invitees.toLowerCase().split(/[,;\s]+/).filter(Boolean)])) {
       run('INSERT INTO members VALUES(?,?)', id, e);
-      if (e !== req.user.email) notify(e, `${req.user.name} invited you to "${title}"`);
+      if (e !== req.user.email) {
+        notify(e, `${req.user.name} invited you to "${title}"`);
+        void sendMeetingInvite({
+        to: e,
+        title,
+        startsAt: starts_at,
+        code
+        }).catch(error => {
+          console.error('Meeting invitation email failed:', error.message);
+        });
+      }
     }
     res.json({ id, code });
   }));
@@ -116,6 +197,45 @@ export default function routes(notify) {
       run('INSERT INTO tasks(meeting_id,title,assignee,due) VALUES(?,?,?,?)', m.id, t.title, emails(m.id).includes(t.assignee) ? t.assignee : '', t.due || '');
     res.json({ ok: true });
   }));
+api.post('/meetings/:id/tasks', wrap((req, res) => {
+  const m = owned(req);
+  const { title, assignee, due } = req.body;
+
+  if (
+    typeof title !== 'string' ||
+    !title.trim() ||
+    title.trim().length > 300 ||
+    typeof assignee !== 'string' ||
+    !member(m.id, assignee) ||
+    typeof due !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(due) ||
+    Number.isNaN(Date.parse(due)) ||
+    new Date(due).toISOString().slice(0, 10) !== due
+  ) {
+    fail(400, 'Enter a task title, meeting participant and valid deadline');
+  }
+
+  const taskId = Number(run(
+    `INSERT INTO tasks(meeting_id,title,assignee,due,status,progress)
+     VALUES(?,?,?,?,'open',0)`,
+    m.id,
+    title.trim(),
+    assignee,
+    due
+  ).lastInsertRowid);
+
+  run(
+    'INSERT INTO history(task_id,author,ts,note) VALUES(?,?,?,?)',
+    taskId,
+    req.user.name,
+    now(),
+    `Assigned to ${assignee}, due ${due}`
+  );
+
+  notify(assignee, `New task: "${title.trim()}", due ${due}`);
+
+  res.status(201).json({ id: taskId });
+}));
 
   const task = req => {
     const t = get('SELECT t.*,m.organizer_id,u.email owner FROM tasks t JOIN meetings m ON m.id=t.meeting_id JOIN users u ON u.id=m.organizer_id WHERE t.id=?', req.params.tid);
@@ -135,6 +255,9 @@ export default function routes(notify) {
   api.get('/tasks/:tid/history', wrap((req, res) => res.json(all('SELECT * FROM history WHERE task_id=? ORDER BY id', task(req).id))));
   api.post('/tasks/:tid/update', wrap((req, res) => {
     const t = task(req), note = req.body.note || '';
+    if (t.assignee !== req.user.email) {
+    fail(403, 'Only the assigned employee can update this task');
+  }
     if (t.status === 'proposed') fail(400, 'Approve the task first');
     const progress = Math.min(100, Math.max(0, Number(req.body.progress) || 0));
     const status = progress === 100 ? 'done' : progress ? 'in progress' : 'open';
