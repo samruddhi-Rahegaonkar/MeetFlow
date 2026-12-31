@@ -1,4 +1,8 @@
-export type User = { id: number; name: string; email: string };
+export type User = {
+  id: number;
+  name: string;
+  email: string;
+};
 
 export type MeetingSummary = {
   id: number;
@@ -17,9 +21,15 @@ export type FollowUp = {
   status: 'proposed' | 'open' | 'in progress' | 'done';
   progress: number;
   meeting?: string;
+  organizerId?: number;
 };
 
-export type Notice = { id: number; ts: string; text: string; seen: number };
+export type Notice = {
+  id: number;
+  ts: string;
+  text: string;
+  seen: number;
+};
 
 export type Segment = {
   id: number;
@@ -29,7 +39,12 @@ export type Segment = {
   file?: string;
 };
 
-export type ChatMessage = { id: number; name: string; ts: string; text: string };
+export type ChatMessage = {
+  id: number;
+  name: string;
+  ts: string;
+  text: string;
+};
 
 export type MeetingNotes = {
   summary: string;
